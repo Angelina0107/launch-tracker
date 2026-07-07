@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Трекер запуска</title>
+<style>
+  :root{
+    --bg:#FAF3E7;
+    --card:#FFFDF8;
+    --ink:#322E28;
+    --muted:#948B7B;
+    --line:#EFE7D6;
+    --accent:#B4633A;
+    --tan:#D8C9A6;
+    --field:#F7F0E2;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:16px;
+    line-height:1.45;
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:40px 24px 80px}
+  h1{font-size:34px;font-weight:800;margin-bottom:8px}
+  .head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  .data-btns{display:flex;gap:10px;flex-wrap:wrap;padding-top:8px}
+  .data-btns .btn-reset{font-size:14px;padding:9px 16px}
+  .sub{color:#6E675A;margin-bottom:24px}
+  .sub b{color:var(--ink)}
+
+  /* Вкладки */
+  .tabs{display:flex;gap:16px;margin-bottom:28px}
+  .tab{
+    flex:1;padding:16px 20px;font-size:18px;font-weight:700;
+    border-radius:18px;border:1.5px solid var(--line);cursor:pointer;
+    background:var(--card);color:var(--ink);font-family:inherit;
+  }
+  .tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  /* Карточки-счётчики */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+  .stat{background:var(--card);border-radius:20px;padding:24px 16px;text-align:center;
+    box-shadow:0 2px 10px rgba(90,70,40,.05)}
+  .stat .num{font-size:32px;font-weight:800;color:var(--accent);margin-bottom:6px}
+  .stat .lab{font-size:14px;color:#6E675A}
+
+  /* Секции-карточки */
+  .card{background:var(--card);border-radius:24px;padding:28px;margin-bottom:24px;
+    box-shadow:0 2px 10px rgba(90,70,40,.05)}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px}
+  .card h2{font-size:22px;font-weight:800}
+  .card .hint{color:var(--muted);font-size:15px;margin-bottom:14px}
+
+  /* Кнопки */
+  .btn-add{
+    padding:10px 20px;border-radius:999px;border:1.5px dashed var(--tan);
+    background:transparent;color:var(--muted);font-size:15px;cursor:pointer;
+    font-family:inherit;white-space:nowrap;
+  }
+  .btn-add:hover{color:var(--accent);border-color:var(--accent)}
+  .btn-reset{
+    padding:12px 24px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--muted);font-size:15px;cursor:pointer;font-family:inherit;
+  }
+  .btn-reset:hover{color:var(--accent)}
+  .btn-del{
+    border:none;background:none;color:var(--tan);font-size:20px;cursor:pointer;
+    line-height:1;padding:4px 8px;font-family:inherit;
+  }
+  .btn-del:hover{color:var(--accent)}
+
+  /* Строки-таблицы */
+  .tbl{width:100%}
+  .trow{display:grid;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .thead{color:var(--muted);font-size:13px;font-weight:600;border-bottom:1px solid var(--line);padding:6px 0}
+  .trow:last-of-type{border-bottom:none}
+  .g-plans{grid-template-columns:minmax(140px,1fr) 84px 84px 96px 104px 84px 36px}
+  .g-svc{grid-template-columns:minmax(160px,1fr) 100px 90px 100px 110px 36px}
+  .g-content{grid-template-columns:1fr 90px}
+  .g-ch{grid-template-columns:1fr 100px 36px}
+  .g-money{grid-template-columns:1fr 1.3fr 1.3fr 120px 36px}
+  .cc{text-align:center;justify-self:center}
+  .scrollx{overflow-x:auto}
+  .scrollx .tbl{min-width:640px}
+
+  /* Чекбоксы */
+  input[type=checkbox]{
+    appearance:none;-webkit-appearance:none;
+    width:24px;height:24px;border:2px solid var(--tan);border-radius:8px;
+    background:#fff;cursor:pointer;position:relative;flex-shrink:0;vertical-align:middle;
+  }
+  input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+  input[type=checkbox]:checked::after{
+    content:"✓";position:absolute;inset:0;color:#fff;font-size:16px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;
+  }
+
+  /* Поля ввода */
+  .num-input{
+    width:80px;padding:8px 6px;text-align:center;font-size:16px;font-weight:600;
+    border:1.5px solid #E7DCC4;border-radius:12px;background:#fff;color:var(--ink);font-family:inherit;
+  }
+  .num-input:focus{outline:none;border-color:var(--accent)}
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input[type=number]{-moz-appearance:textfield;appearance:textfield}
+  .name-input{
+    width:100%;border:none;background:transparent;font-family:inherit;
+    font-size:17px;font-weight:700;color:var(--ink);padding:2px 0;
+  }
+  .name-input:focus{outline:none;border-bottom:1.5px dashed var(--tan)}
+  .txt-input{
+    width:100%;padding:10px 14px;font-size:15px;border:none;border-radius:12px;
+    background:var(--field);color:var(--ink);font-family:inherit;
+  }
+  .txt-input:focus{outline:1.5px solid var(--accent)}
+
+  /* ЖК */
+  .zhk{border:1.5px solid var(--line);border-radius:20px;padding:22px;margin-top:16px}
+  .zhk-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .zhk-head .name-input{font-size:19px}
+
+  /* По дням */
+  .progress-row{display:flex;justify-content:space-between;font-size:15px;color:#6E675A;margin:8px 2px 0}
+  .bar{height:16px;background:#EDE3CF;border-radius:999px;overflow:hidden}
+  .fill{height:100%;background:var(--accent);border-radius:999px;transition:width .3s}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 16px}
+  .chip{display:inline-block;padding:5px 14px;border-radius:999px;font-size:13px;font-weight:700}
+  .chip.b1{background:#F5E7C8;color:#A6802F}
+  .chip.b2{background:#DEEEDA;color:#477A42}
+  .chip.b3{background:#E5E1F6;color:#7568C9}
+  .rule{
+    border:2px dashed #E0D5BC;border-radius:16px;padding:14px 18px;color:#6E675A;
+    background:rgba(255,255,255,.5);margin-bottom:26px;
+  }
+  .rule b{color:var(--ink)}
+  .week{color:var(--accent);font-weight:800;font-size:15px;letter-spacing:.4px;margin:28px 4px 12px;text-transform:uppercase}
+  .day{background:var(--card);border-radius:24px;padding:26px 28px;margin-bottom:20px;
+    box-shadow:0 2px 10px rgba(90,70,40,.05)}
+  .day-head{display:flex;justify-content:space-between;align-items:baseline;gap:20px;flex-wrap:wrap;margin-bottom:4px}
+  .day-head h3{font-size:20px;font-weight:800}
+  .day-head .itog{font-size:14.5px;font-style:italic;color:var(--muted);text-align:right;flex:1;min-width:200px}
+  .day .chip{margin:16px 0 2px}
+  .task{display:flex;gap:14px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .task:last-child{border-bottom:none}
+  .task input{margin-top:1px}
+  .task .note{color:var(--accent)}
+  .task.done .t-text{opacity:.5;text-decoration:line-through}
+  .task.done .note{opacity:.5}
+
+  /* Трекер денег */
+  .money-total-row{display:flex;justify-content:space-between;align-items:center;padding:18px 0 6px;font-size:17px}
+  .money-total-row .sum{font-size:24px;font-weight:800;color:var(--accent)}
+
+  .footer-actions{margin-top:4px}
+
+  @media (max-width:760px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .tabs{flex-direction:column}
+    h1{font-size:28px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head-row">
+    <div>
+      <h1>Трекер запуска</h1>
+      <p class="sub">Две вкладки: <b>Общая картина</b> — где ты по каждому направлению. <b>По дням</b> — что делать сегодня.</p>
+    </div>
+    <div class="data-btns">
+      <button class="btn-reset" data-act="export" title="Скачать все отметки и данные трекера в файл — чтобы перенести на другое устройство">⬇ Скачать данные</button>
+      <button class="btn-reset" data-act="import" title="Загрузить данные из файла, скачанного на другом устройстве">⬆ Загрузить данные</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab" data-act="tab" data-tab="overview">📊 Общая картина</button>
+    <button class="tab" data-act="tab" data-tab="days">📅 По дням</button>
+  </div>
+
+  <section id="view-overview"></section>
+  <section id="view-days"></section>
+</div>
+
+<script>
+'use strict';
+const KEY = 'launch-tracker-v1';
+const MONEY_GOAL = 70000;
+
+/* ---------- Программа «По дням» (фиксированная, 91 шаг) ---------- */
+const BLOCK_META = {
+  1:{label:'Блок 1 · 05:00–06:30 · Создание', cls:'b1'},
+  2:{label:'Блок 2 · 12:00–14:00 · Продажи и люди', cls:'b2'},
+  3:{label:'Блок 3 · 18:00–19:30 · Контент', cls:'b3'},
+};
+
+const WEEKS = [
+{title:'Неделя 1 — Запуск · 20–26 июня (за эту неделю запускаем всё)', days:[
+ {d:1, date:'Сб 20.06', title:'Портфолио + аккаунты', itog:'есть примеры работ и все профили', blocks:[
+  {b:1, tasks:[
+   {t:'Canva: сделать карточку товара №1 (инфографика)', n:'основа портфолио'},
+   {t:'Canva: сделать карточку №2 в том же стиле', n:'2 примера = доверие'},
+   {t:'Сохранить обе в папку «Портфолио»'}]},
+  {b:2, tasks:[
+   {t:'Создать профиль продавца услуг на Авито', n:'канал заявок'},
+   {t:'Создать аккаунт на Kwork', n:'канал заявок'}]},
+  {b:3, tasks:[
+   {t:'Оформить шапку Instagram + ссылку', n:'точка входа'},
+   {t:'Завести Pinterest, создать 4 доски: стили / цвета / ЖК / под сдачу', n:'бесплатный трафик надолго'}]}]},
+ {d:2, date:'Вс 21.06', title:'Разместить услуги', itog:'услуги висят на 4 площадках, заявки могут пойти', blocks:[
+  {b:1, tasks:[
+   {t:'Авито: разместить «карточки + ИИ-фото» (текст из файла Услуги + фото портфолио)', n:'первые деньги'}]},
+  {b:2, tasks:[
+   {t:'Kwork: создать кворк пакетами (база/стандарт/премиум)', n:'выше средний чек'},
+   {t:'Яндекс Услуги: завести профиль мастера, добавить услугу', n:'ещё канал'}]},
+  {b:3, tasks:[
+   {t:'VK: опубликовать пост-объявление', n:'канал заявок'},
+   {t:'Вступить в 3 чата селлеров/малого бизнеса', n:'горячая аудитория'}]}]},
+ {d:3, date:'Пн 22.06', title:'Дизайны студии', itog:'7 дизайнов студии (4 базовых + 3 акцентных)', blocks:[
+  {b:1, tasks:[
+   {t:'Скачать планировку студии с pik.ru/lublinpark', n:'основа продукта'},
+   {t:'Midjourney: сгенерить 4 базовых дизайна (беж/скандинав/молочный/графит)', n:'товар'}]},
+  {b:2, tasks:[
+   {t:'Ответить на входящие заявки по услугам', n:'деньги'},
+   {t:'Midjourney: сгенерить 3 акцентных (винный/синий/зелёный)', n:'тренд 2026 = смелый цвет'}]},
+  {b:3, tasks:[
+   {t:'Отобрать лучшие рендеры по комнатам в папку «Студия»'},
+   {t:'Снять черновик Reels «преображение/расстановка»', n:'трафик'}]}]},
+ {d:4, date:'Вт 23.06', title:'Спецификация и смета', itog:'пак студии можно продавать за 1990₽', blocks:[
+  {b:1, tasks:[
+   {t:'Заполнить спецификацию по дизайну №1: позиции, магазины, цены, ссылки', n:'за это и платят'},
+   {t:'Посчитать смету (итог)'}]},
+  {b:2, tasks:[
+   {t:'Выполнить первый заказ / ответить заявкам', n:'деньги'},
+   {t:'Спецификация ещё по 1–2 дизайнам', n:'расширяешь пак'}]},
+  {b:3, tasks:[
+   {t:'Снять Reels «разбор сметы» (ценники на экране)', n:'залётный формат'}]}]},
+ {d:5, date:'Ср 24.06', title:'Лендинг', itog:'витрина в сети', blocks:[
+  {b:1, tasks:[
+   {t:'Tilda: собрать первый экран (Hero) + блок «студия» с 7 вариантами', n:'место продаж'}]},
+  {b:2, tasks:[
+   {t:'Добавить «что входит» + тарифы + форму адаптации', n:'ясность = продажи'},
+   {t:'Опубликовать лендинг (черновой ок)'}]},
+  {b:3, tasks:[
+   {t:'Выложить интерьерный Reels + запустить голосование «какой ЖК следующий»', n:'трафик + спрос + предзаказы'}]}]},
+ {d:6, date:'Чт 25.06', title:'Оплата + Pinterest', itog:'ЗАПУСК завершён, оплата принимается автоматически', blocks:[
+  {b:1, tasks:[
+   {t:'Подключить Продамус/ЮKassa к ИП', n:'деньги падают сами'},
+   {t:'Создать платёжную ссылку на пак + автоотдачу файла', n:'продажи без тебя'},
+   {t:'Сделать тестовую покупку — проверить, что файл пришёл'}]},
+  {b:2, tasks:[
+   {t:'Привязать кнопки оплаты к лендингу'},
+   {t:'Ответить на заявки', n:'деньги'}]},
+  {b:3, tasks:[
+   {t:'Залить 10–15 пинов рендеров на Pinterest со ссылками на лендинг', n:'пассивный трафик'}]}]},
+ {d:7, date:'Пт 26.06', title:'Догрев (лёгкий день)', itog:'всё запущено за неделю. Дальше — поток', blocks:[
+  {b:1, tasks:[
+   {t:'Отдых или мелкие доделки лендинга', n:'ты заслужила'}]},
+  {b:2, tasks:[
+   {t:'Ответить всем, отправить КП, довести заявки до оплаты', n:'деньги'}]},
+  {b:3, tasks:[
+   {t:'Выложить 2-й Reels, попросить первые отзывы', n:'рост + доверие'}]}]}
+]},
+{title:'Неделя 2 — Поток · 27 июня – 3 июля', days:[
+ {d:8, date:'Сб 27.06', title:'Новая планировка (1к/евро): дизайны', itog:'7 дизайнов 1-комнатной', blocks:[
+  {b:1, tasks:[{t:'Скачать планировку 1к/евро + 4 базовых дизайна'}]},
+  {b:2, tasks:[{t:'Заявки + 3 акцентных дизайна', n:'деньги + товар'}]},
+  {b:3, tasks:[{t:'Снять Reels по залётному формату из трекера', n:'трафик'}]}]},
+ {d:9, date:'Вс 28.06', title:'Спецификация 1к + Pinterest', itog:'пак 1к готов к продаже', blocks:[
+  {b:1, tasks:[{t:'Спецификация + смета по 1к'}]},
+  {b:2, tasks:[{t:'Заявки / клиентские заказы', n:'деньги'}]},
+  {b:3, tasks:[{t:'Залить 10 пинов на Pinterest', n:'трафик'}]}]},
+ {d:10, date:'Пн 29.06', title:'Лендинг: добавить 1к', itog:'каталог на сайте расширен', blocks:[
+  {b:1, tasks:[{t:'Добавить блок 1к на лендинг + кнопку оплаты'}]},
+  {b:2, tasks:[{t:'Ответить заявкам', n:'деньги'}]},
+  {b:3, tasks:[{t:'Выложить Reels-обзор 1к', n:'трафик'}]}]},
+ {d:11, date:'Вт 30.06', title:'Услуга «презентации»', itog:'второй поток заказов с высоким чеком', blocks:[
+  {b:1, tasks:[{t:'Сделать демо-презентацию (портфолио)'}]},
+  {b:2, tasks:[{t:'Разместить услугу на Авито / Kwork / Яндекс', n:'новые заявки'}]},
+  {b:3, tasks:[{t:'Снять Reels', n:'трафик'}]}]},
+ {d:12, date:'Ср 01.07', title:'Контент-день', itog:'пополнен трекер залётов + 3 ролика', blocks:[
+  {b:1, tasks:[{t:'Полистать ниши, добавить 5 залётных Reels в трекер', n:'идеи не кончаются'}]},
+  {b:2, tasks:[{t:'Ответить заявкам', n:'деньги'}]},
+  {b:3, tasks:[{t:'Снять и выложить Reels по выбранному формату', n:'трафик'}]}]},
+ {d:13, date:'Чт 02.07', title:'Pinterest + догрев', itog:'трафик растёт, заявки доведены', blocks:[
+  {b:1, tasks:[{t:'Подготовить пины (заголовки под поиск)'}]},
+  {b:2, tasks:[{t:'Догрев заявок, попросить отзывы', n:'деньги + доверие'}]},
+  {b:3, tasks:[{t:'Залить 15 пинов', n:'трафик'}]}]},
+ {d:14, date:'Пт 03.07', title:'Итоги недели', itog:'объявлен ЖК-победитель, открыт предзаказ', blocks:[
+  {b:2, tasks:[{t:'Посчитать доход за 2 недели, ответить всем', n:'видишь прогресс'}]},
+  {b:3, tasks:[{t:'Объявить выбранный аудиторией ЖК + предзаказ со скидкой', n:'предоплаты'}]}]}
+]},
+{title:'Неделя 3 — Масштаб · 4–10 июля', days:[
+ {d:15, date:'Сб 04.07', title:'Новый ЖК: старт дизайнов', itog:'дизайны студии нового ЖК', blocks:[
+  {b:1, tasks:[{t:'Скачать планировки нового ЖК + начать дизайны'}]},
+  {b:2, tasks:[{t:'Заявки', n:'деньги'}]},
+  {b:3, tasks:[{t:'Reels', n:'трафик'}]}]},
+ {d:16, date:'Вс 05.07', title:'Новый ЖК: спецификации', itog:'пак нового ЖК готов', blocks:[
+  {b:1, tasks:[{t:'Спецификация + смета'}]},
+  {b:2, tasks:[{t:'Заявки', n:'деньги'}]},
+  {b:3, tasks:[{t:'Pinterest 10 пинов', n:'трафик'}]}]},
+ {d:17, date:'Пн 06.07', title:'Лендинг: выбор ЖК', itog:'на сайте уже несколько ЖК', blocks:[
+  {b:1, tasks:[{t:'Добавить новый ЖК + переключатель ЖК на лендинг'}]},
+  {b:2, tasks:[{t:'Заявки', n:'деньги'}]},
+  {b:3, tasks:[{t:'Reels-обзор нового ЖК', n:'трафик'}]}]},
+ {d:18, date:'Вт 07.07', title:'Услуга «боты/связки»', itog:'услуга с самым высоким чеком размещена', blocks:[
+  {b:1, tasks:[{t:'Сделать описание + пример бота/связки'}]},
+  {b:2, tasks:[{t:'Разместить на Авито/Kwork/Яндекс', n:'крупные заказы 5–15к'}]},
+  {b:3, tasks:[{t:'Reels', n:'трафик'}]}]},
+ {d:19, date:'Ср 08.07', title:'Контент + голосование', itog:'3 ролика + спрос на след. ЖК', blocks:[
+  {b:2, tasks:[{t:'Заявки', n:'деньги'}]},
+  {b:3, tasks:[{t:'3 Reels по залётным форматам + голосование на след. ЖК', n:'трафик + спрос'}]}]},
+ {d:20, date:'Чт 09.07', title:'Pinterest + поднять цены', itog:'цены услуг выше после отзывов', blocks:[
+  {b:2, tasks:[{t:'Поднять цены на услуги (после первых отзывов)', n:'больше с каждого заказа'}]},
+  {b:3, tasks:[{t:'Залить пины + попросить отзывы/кейсы', n:'трафик + доверие'}]}]},
+ {d:21, date:'Пт 10.07', title:'Итоги + план', itog:'понятно, что усиливать', blocks:[
+  {b:2, tasks:[{t:'Посчитать доход, ответить', n:'прогресс'}]},
+  {b:3, tasks:[{t:'Выписать 3 рабочих формата/услуги — усилить их', n:'фокус на работающем'}]}]}
+]},
+{title:'Неделя 4 — Система · 11–17 июля', days:[
+ {d:22, date:'Сб 11.07', title:'Дизайны 2-комнатной', itog:'каталог расширен на 2к', blocks:[
+  {b:1, tasks:[{t:'Дизайны 2к (база + акценты)'}]},
+  {b:2, tasks:[{t:'Заявки', n:'деньги'}]},
+  {b:3, tasks:[{t:'Reels', n:'трафик'}]}]},
+ {d:23, date:'Вс 12.07', title:'Спецификация 2к + пины', itog:'пак 2к готов', blocks:[
+  {b:1, tasks:[{t:'Спецификация + смета 2к'}]},
+  {b:2, tasks:[{t:'Заявки', n:'деньги'}]},
+  {b:3, tasks:[{t:'Pinterest пины', n:'трафик'}]}]},
+ {d:24, date:'Пн 13.07', title:'Лендинг: всё + «свой цвет»', itog:'полный каталог + платная опция', blocks:[
+  {b:1, tasks:[{t:'Добавить все планировки + опцию «свой цвет» за доплату'}]},
+  {b:2, tasks:[{t:'Заявки', n:'доп. маржа'}]},
+  {b:3, tasks:[{t:'Reels «как заказать свой цвет»', n:'трафик'}]}]},
+ {d:25, date:'Вт 14.07', title:'Контент по залётным', itog:'3 ролика', blocks:[
+  {b:2, tasks:[{t:'Заявки', n:'деньги'}]},
+  {b:3, tasks:[{t:'3 Reels по трекеру залётов', n:'трафик'}]}]},
+ {d:26, date:'Ср 15.07', title:'Догрев + адаптации', itog:'проданы адаптации (высокий чек)', blocks:[
+  {b:2, tasks:[{t:'Допродать адаптации тёплым клиентам (5–15к)', n:'крупные чеки'}]},
+  {b:3, tasks:[{t:'Reels-кейс адаптации', n:'доверие'}]}]},
+ {d:27, date:'Чт 16.07', title:'Pinterest + кейсы', itog:'соц. доказательство собрано', blocks:[
+  {b:2, tasks:[{t:'Собрать отзывы и кейсы клиентов', n:'продаёт за тебя'}]},
+  {b:3, tasks:[{t:'Залить пины + выложить кейс', n:'трафик'}]}]},
+ {d:28, date:'Пт 17.07', title:'Итоги месяца', itog:'посчитан доход, ясен план дальше', blocks:[
+  {b:2, tasks:[{t:'Посчитать общий доход за месяц (трекер денег ниже)', n:'результат'}]},
+  {b:3, tasks:[{t:'Выписать, что усилить в следующем месяце', n:'система'}]}]}
+]}];
+
+const TOTAL_TASKS = WEEKS.reduce((s,w)=>s+w.days.reduce((s2,d)=>s2+d.blocks.reduce((s3,b)=>s3+b.tasks.length,0),0),0);
+
+/* ---------- Состояние (редактируемое, хранится в localStorage) ---------- */
+const DEFAULT_PLANS = ()=>['Студия','1-комн','Евро','2-комн','3-комн']
+  .map(name=>({name, taken:false, designs:false, spec:false, landing:false, sold:0}));
+
+const DEFAULTS = {
+  tab:'overview',
+  zhk:[{name:'Люблинский парк (ПИК)', plans:DEFAULT_PLANS()}],
+  services:[
+    {name:'Карточки товара + ИИ-фото', placed:false, leads:0, done:0, earned:0},
+    {name:'Презентации',               placed:false, leads:0, done:0, earned:0},
+    {name:'Боты / связки',             placed:false, leads:0, done:0, earned:0},
+    {name:'Адаптация интерьера',       placed:false, leads:0, done:0, earned:0},
+  ],
+  content:[
+    {name:'Reels снято', count:0},
+    {name:'Reels выложено', count:0},
+    {name:'Pinterest — пинов залито', count:0},
+    {name:'Залётных форматов в трекере', count:0},
+    {name:'Отзывов / кейсов собрано', count:0},
+  ],
+  channels:[
+    {name:'Авито', active:false},
+    {name:'Kwork', active:false},
+    {name:'Яндекс Услуги', active:false},
+    {name:'VK', active:false},
+    {name:'Instagram', active:false},
+    {name:'Pinterest', active:false},
+    {name:'Лендинг (Tilda)', active:false},
+    {name:'Оплата (Продамус/ЮKassa)', active:false},
+  ],
+  done:{},
+  money:Array.from({length:5},()=>({date:'',source:'',what:'',amount:0})),
+};
+
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+let state = load();
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return clone(DEFAULTS);
+    const s = JSON.parse(raw);
+    for(const k of Object.keys(DEFAULTS)) if(!(k in s)) s[k] = clone(DEFAULTS[k]);
+    return s;
+  }catch(e){ return clone(DEFAULTS); }
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+/* ---------- Подсчёты ---------- */
+function fmtRub(n){ return n.toLocaleString('ru-RU') + ' ₽'; }
+function calc(){
+  const plans = state.zhk.flatMap(z=>z.plans);
+  const moneySum = state.money.reduce((s,r)=>s+(Number(r.amount)||0),0);
+  return {
+    zhk: state.zhk.length,
+    taken: plans.filter(p=>p.taken).length,
+    paks: plans.filter(p=>p.spec).length,
+    landing: plans.filter(p=>p.landing).length,
+    sold: plans.reduce((s,p)=>s+(Number(p.sold)||0),0),
+    leads: state.services.reduce((s,x)=>s+(Number(x.leads)||0),0),
+    chActive: state.channels.filter(c=>c.active).length,
+    chTotal: state.channels.length,
+    earned: moneySum,
+    doneTasks: Object.values(state.done).filter(Boolean).length,
+  };
+}
+
+/* ---------- Рендер: Общая картина ---------- */
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function renderOverview(){
+  const c = calc();
+  let h = `
+  <div class="stats">
+    <div class="stat"><div class="num" id="stat-zhk">${c.zhk}</div><div class="lab">ЖК в работе</div></div>
+    <div class="stat"><div class="num" id="stat-taken">${c.taken}</div><div class="lab">планировок взято</div></div>
+    <div class="stat"><div class="num" id="stat-paks">${c.paks}</div><div class="lab">паков готово</div></div>
+    <div class="stat"><div class="num" id="stat-landing">${c.landing}</div><div class="lab">на лендинге</div></div>
+    <div class="stat"><div class="num" id="stat-sold">${c.sold}</div><div class="lab">продано паков</div></div>
+    <div class="stat"><div class="num" id="stat-leads">${c.leads}</div><div class="lab">заявок (услуги)</div></div>
+    <div class="stat"><div class="num" id="stat-ch">${c.chActive} / ${c.chTotal}</div><div class="lab">каналов активно</div></div>
+    <div class="stat"><div class="num" id="stat-earned">${fmtRub(c.earned)}</div><div class="lab">заработано</div></div>
+  </div>`;
+
+  /* Каталог дизайнов по ЖК */
+  h += `<div class="card">
+    <div class="card-head"><h2>🏢 Каталог дизайнов по ЖК</h2>
+      <button class="btn-add" data-act="add-zhk">+ ЖК</button></div>
+    <div class="hint">По каждому ЖК и планировке: <b>Взято</b> (планировка скачана) → <b>Дизайны</b> (7 готовы) → <b>Спец+смета</b> → <b>На лендинге</b> → <b>Продано</b> (паков/квартир).</div>`;
+  state.zhk.forEach((z,zi)=>{
+    h += `<div class="zhk">
+      <div class="zhk-head">
+        <input class="name-input" data-act="zhk-name" data-zhk="${zi}" value="${esc(z.name)}">
+        <button class="btn-del" data-act="del-zhk" data-zhk="${zi}" title="Удалить ЖК">✕</button>
+      </div>
+      <div class="scrollx"><div class="tbl">
+        <div class="trow g-plans thead"><div>Планировка</div><div class="cc">Взято</div><div class="cc">Дизайны</div><div class="cc">Спец+смета</div><div class="cc">На лендинге</div><div class="cc">Продано</div><div></div></div>`;
+    z.plans.forEach((p,pi)=>{
+      h += `<div class="trow g-plans">
+        <input class="name-input" data-act="plan-name" data-zhk="${zi}" data-plan="${pi}" value="${esc(p.name)}">
+        <input type="checkbox" class="cc" data-act="plan-stage" data-zhk="${zi}" data-plan="${pi}" data-f="taken" ${p.taken?'checked':''}>
+        <input type="checkbox" class="cc" data-act="plan-stage" data-zhk="${zi}" data-plan="${pi}" data-f="designs" ${p.designs?'checked':''}>
+        <input type="checkbox" class="cc" data-act="plan-stage" data-zhk="${zi}" data-plan="${pi}" data-f="spec" ${p.spec?'checked':''}>
+        <input type="checkbox" class="cc" data-act="plan-stage" data-zhk="${zi}" data-plan="${pi}" data-f="landing" ${p.landing?'checked':''}>
+        <input type="number" min="0" class="num-input cc" data-act="plan-sold" data-zhk="${zi}" data-plan="${pi}" value="${p.sold}">
+        <button class="btn-del" data-act="del-plan" data-zhk="${zi}" data-plan="${pi}" title="Удалить планировку">✕</button>
+      </div>`;
+    });
+    h += `</div></div>
+      <button class="btn-add" data-act="add-plan" data-zhk="${zi}" style="margin-top:14px">+ планировка</button>
+    </div>`;
+  });
+  h += `</div>`;
+
+  /* Услуги */
+  h += `<div class="card">
+    <div class="card-head"><h2>🛠️ Услуги</h2><button class="btn-add" data-act="add-svc">+ услуга</button></div>
+    <div class="hint">По каждой услуге: размещена ли на площадках, сколько заявок, сколько выполнено, сколько заработано.</div>
+    <div class="scrollx"><div class="tbl">
+    <div class="trow g-svc thead"><div>Услуга</div><div class="cc">Размещено</div><div class="cc">Заявок</div><div class="cc">Выполнено</div><div class="cc">₽ заработано</div><div></div></div>`;
+  state.services.forEach((s,si)=>{
+    h += `<div class="trow g-svc">
+      <input class="name-input" data-act="svc-name" data-i="${si}" value="${esc(s.name)}">
+      <input type="checkbox" class="cc" data-act="svc-placed" data-i="${si}" ${s.placed?'checked':''}>
+      <input type="number" min="0" class="num-input cc" data-act="svc-num" data-i="${si}" data-f="leads" value="${s.leads}">
+      <input type="number" min="0" class="num-input cc" data-act="svc-num" data-i="${si}" data-f="done" value="${s.done}">
+      <input type="number" min="0" class="num-input cc" data-act="svc-num" data-i="${si}" data-f="earned" value="${s.earned}">
+      <button class="btn-del" data-act="del-svc" data-i="${si}" title="Удалить услугу">✕</button>
+    </div>`;
+  });
+  h += `</div></div></div>`;
+
+  /* Контент */
+  h += `<div class="card">
+    <div class="card-head"><h2>🎬 Контент</h2></div>
+    <div class="hint">Сколько снято/выложено и сколько трафика наработано.</div>
+    <div class="tbl">
+    <div class="trow g-content thead"><div>Метрика</div><div class="cc">Кол-во</div></div>`;
+  state.content.forEach((m,mi)=>{
+    h += `<div class="trow g-content">
+      <div style="font-weight:700">${esc(m.name)}</div>
+      <input type="number" min="0" class="num-input cc" data-act="content-num" data-i="${mi}" value="${m.count}">
+    </div>`;
+  });
+  h += `</div></div>`;
+
+  /* Каналы */
+  h += `<div class="card">
+    <div class="card-head"><h2>📡 Каналы и площадки</h2><button class="btn-add" data-act="add-ch">+ канал</button></div>
+    <div class="hint">Где ты уже присутствуешь. Отмечай, когда канал создан и работает.</div>
+    <div class="tbl">
+    <div class="trow g-ch thead"><div>Площадка</div><div class="cc">Активна</div><div></div></div>`;
+  state.channels.forEach((ch,ci)=>{
+    h += `<div class="trow g-ch">
+      <input class="name-input" data-act="ch-name" data-i="${ci}" value="${esc(ch.name)}">
+      <input type="checkbox" class="cc" data-act="ch-active" data-i="${ci}" ${ch.active?'checked':''}>
+      <button class="btn-del" data-act="del-ch" data-i="${ci}" title="Удалить канал">✕</button>
+    </div>`;
+  });
+  h += `</div></div>`;
+
+  h += `<div class="footer-actions"><button class="btn-reset" data-act="reset-overview">Сбросить общую картину</button></div>`;
+  document.getElementById('view-overview').innerHTML = h;
+}
+
+/* ---------- Рендер: По дням ---------- */
+function renderDays(){
+  const c = calc();
+  const pct = Math.round(c.doneTasks / TOTAL_TASKS * 100);
+  let h = `
+  <div class="bar"><div class="fill" id="steps-fill" style="width:${pct}%"></div></div>
+  <div class="progress-row"><span id="steps-pct">${pct}%</span><span id="steps-count">${c.doneTasks} / ${TOTAL_TASKS} шагов</span></div>
+
+  <div class="legend">
+    <span class="chip b1">${BLOCK_META[1].label}</span>
+    <span class="chip b2">${BLOCK_META[2].label}</span>
+    <span class="chip b3">${BLOCK_META[3].label}</span>
+  </div>
+  <div class="rule"><b>Правило:</b> главная задача дня — в Блоке 1, пока голова свежая. Закончила раньше — стоп, не перерабатывай. Нет сил — сделай хотя бы первый шаг, это засчитывается.</div>`;
+
+  WEEKS.forEach((w,wi)=>{
+    h += `<div class="week">${esc(w.title)}</div>`;
+    w.days.forEach((d,di)=>{
+      h += `<div class="day">
+        <div class="day-head"><h3>День ${d.d} · ${esc(d.date)} — ${esc(d.title)}</h3>
+        <span class="itog">Итог: ${esc(d.itog)}</span></div>`;
+      d.blocks.forEach((b,bi)=>{
+        const meta = BLOCK_META[b.b];
+        h += `<div><span class="chip ${meta.cls}">${meta.label}</span></div>`;
+        b.tasks.forEach((t,ti)=>{
+          const id = `${wi}-${di}-${bi}-${ti}`;
+          const done = !!state.done[id];
+          h += `<label class="task${done?' done':''}">
+            <input type="checkbox" data-act="task" data-id="${id}" ${done?'checked':''}>
+            <span class="t-text">${esc(t.t)}${t.n?` <span class="note">— ${esc(t.n)}</span>`:''}</span>
+          </label>`;
+        });
+      });
+      h += `</div>`;
+    });
+  });
+
+  /* Трекер денег */
+  const sum = c.earned;
+  const left = Math.max(0, MONEY_GOAL - sum);
+  const mpct = Math.min(100, Math.round(sum / MONEY_GOAL * 100));
+  h += `<div class="card" style="margin-top:28px">
+    <div class="card-head"><h2>💰 Трекер денег · цель ${MONEY_GOAL.toLocaleString('ru-RU')} ₽</h2></div>
+    <div class="hint">Записывай каждую продажу — видеть рост суммы это отдельный дофамин.</div>
+    <div class="bar"><div class="fill" id="money-fill" style="width:${mpct}%"></div></div>
+    <div class="progress-row"><span id="money-sum">${fmtRub(sum)}</span><span id="money-left">осталось ${fmtRub(left)}</span></div>
+    <div class="scrollx" style="margin-top:14px"><div class="tbl">
+    <div class="trow g-money thead"><div>ДАТА</div><div>ИСТОЧНИК</div><div>ЧТО ПРОДАЛА</div><div class="cc">СУММА ₽</div><div></div></div>`;
+  state.money.forEach((r,ri)=>{
+    h += `<div class="trow g-money">
+      <input class="txt-input" placeholder="дата" data-act="money" data-i="${ri}" data-f="date" value="${esc(r.date)}">
+      <input class="txt-input" placeholder="Авито/Kwork/лендинг…" data-act="money" data-i="${ri}" data-f="source" value="${esc(r.source)}">
+      <input class="txt-input" placeholder="карточки / пак / адаптация" data-act="money" data-i="${ri}" data-f="what" value="${esc(r.what)}">
+      <input type="number" min="0" class="num-input cc" style="width:100%" placeholder="0" data-act="money" data-i="${ri}" data-f="amount" value="${r.amount||''}">
+      <button class="btn-del" data-act="del-money" data-i="${ri}" title="Удалить строку">✕</button>
+    </div>`;
+  });
+  h += `</div></div>
+    <div class="money-total-row"><span>Итого заработано:</span><span class="sum" id="money-total">${fmtRub(sum)}</span></div>
+    <button class="btn-add" data-act="add-money">+ строка</button>
+  </div>
+  <div class="footer-actions"><button class="btn-reset" data-act="reset-days">Сбросить «По дням»</button></div>`;
+
+  document.getElementById('view-days').innerHTML = h;
+}
+
+/* ---------- Общий рендер и лёгкое обновление счётчиков ---------- */
+function render(){
+  renderOverview();
+  renderDays();
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===state.tab));
+  document.getElementById('view-overview').style.display = state.tab==='overview'?'':'none';
+  document.getElementById('view-days').style.display = state.tab==='days'?'':'none';
+}
+
+function updateSummaries(){
+  const c = calc();
+  const set = (id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
+  set('stat-zhk', c.zhk); set('stat-taken', c.taken); set('stat-paks', c.paks);
+  set('stat-landing', c.landing); set('stat-sold', c.sold); set('stat-leads', c.leads);
+  set('stat-ch', `${c.chActive} / ${c.chTotal}`); set('stat-earned', fmtRub(c.earned));
+  const pct = Math.round(c.doneTasks / TOTAL_TASKS * 100);
+  set('steps-pct', pct + '%'); set('steps-count', `${c.doneTasks} / ${TOTAL_TASKS} шагов`);
+  const sf = document.getElementById('steps-fill'); if(sf) sf.style.width = pct + '%';
+  const left = Math.max(0, MONEY_GOAL - c.earned);
+  const mpct = Math.min(100, Math.round(c.earned / MONEY_GOAL * 100));
+  set('money-sum', fmtRub(c.earned)); set('money-left', 'осталось ' + fmtRub(left));
+  set('money-total', fmtRub(c.earned));
+  const mf = document.getElementById('money-fill'); if(mf) mf.style.width = mpct + '%';
+}
+
+/* ---------- События ---------- */
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-act]');
+  if(!el) return;
+  const act = el.dataset.act;
+  switch(act){
+    case 'tab': state.tab = el.dataset.tab; save(); render(); break;
+    case 'export': {
+      const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'treker-zapuska-' + new Date().toISOString().slice(0,10) + '.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      break;
+    }
+    case 'import': document.getElementById('import-file').click(); break;
+    case 'add-zhk': state.zhk.push({name:'Новый ЖК', plans:DEFAULT_PLANS()}); save(); render(); break;
+    case 'del-zhk':
+      if(confirm('Удалить этот ЖК со всеми планировками?')){ state.zhk.splice(+el.dataset.zhk,1); save(); render(); }
+      break;
+    case 'add-plan': state.zhk[+el.dataset.zhk].plans.push({name:'Планировка', taken:false, designs:false, spec:false, landing:false, sold:0}); save(); render(); break;
+    case 'del-plan': state.zhk[+el.dataset.zhk].plans.splice(+el.dataset.plan,1); save(); render(); break;
+    case 'add-svc': state.services.push({name:'Новая услуга', placed:false, leads:0, done:0, earned:0}); save(); render(); break;
+    case 'del-svc': state.services.splice(+el.dataset.i,1); save(); render(); break;
+    case 'add-ch': state.channels.push({name:'Новый канал', active:false}); save(); render(); break;
+    case 'del-ch': state.channels.splice(+el.dataset.i,1); save(); render(); break;
+    case 'add-money': state.money.push({date:'',source:'',what:'',amount:0}); save(); render(); break;
+    case 'del-money': state.money.splice(+el.dataset.i,1); save(); render(); break;
+    case 'reset-overview':
+      if(confirm('Сбросить общую картину? Каналы, услуги, контент и каталог ЖК вернутся к начальному состоянию.')){
+        state.zhk = clone(DEFAULTS.zhk); state.services = clone(DEFAULTS.services);
+        state.content = clone(DEFAULTS.content); state.channels = clone(DEFAULTS.channels);
+        save(); render();
+      }
+      break;
+    case 'reset-days':
+      if(confirm('Сбросить «По дням»? Все галочки шагов и трекер денег будут очищены.')){
+        state.done = {}; state.money = clone(DEFAULTS.money);
+        save(); render();
+      }
+      break;
+  }
+});
+
+document.addEventListener('change', e=>{
+  const el = e.target.closest('[data-act]');
+  if(!el || el.type !== 'checkbox') return;
+  const act = el.dataset.act;
+  if(act === 'task'){
+    state.done[el.dataset.id] = el.checked;
+    el.closest('.task').classList.toggle('done', el.checked);
+  } else if(act === 'plan-stage'){
+    state.zhk[+el.dataset.zhk].plans[+el.dataset.plan][el.dataset.f] = el.checked;
+  } else if(act === 'svc-placed'){
+    state.services[+el.dataset.i].placed = el.checked;
+  } else if(act === 'ch-active'){
+    state.channels[+el.dataset.i].active = el.checked;
+  } else return;
+  save(); updateSummaries();
+});
+
+document.addEventListener('input', e=>{
+  const el = e.target.closest('[data-act]');
+  if(!el || el.type === 'checkbox') return;
+  const act = el.dataset.act;
+  const num = v=>Math.max(0, parseInt(v,10)||0);
+  switch(act){
+    case 'zhk-name': state.zhk[+el.dataset.zhk].name = el.value; break;
+    case 'plan-name': state.zhk[+el.dataset.zhk].plans[+el.dataset.plan].name = el.value; break;
+    case 'plan-sold': state.zhk[+el.dataset.zhk].plans[+el.dataset.plan].sold = num(el.value); break;
+    case 'svc-name': state.services[+el.dataset.i].name = el.value; break;
+    case 'svc-num': state.services[+el.dataset.i][el.dataset.f] = num(el.value); break;
+    case 'content-num': state.content[+el.dataset.i].count = num(el.value); break;
+    case 'ch-name': state.channels[+el.dataset.i].name = el.value; break;
+    case 'money': {
+      const r = state.money[+el.dataset.i];
+      if(el.dataset.f === 'amount') r.amount = num(el.value); else r[el.dataset.f] = el.value;
+      break;
+    }
+    default: return;
+  }
+  save(); updateSummaries();
+});
+
+document.getElementById('import-file').addEventListener('change', e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const s = JSON.parse(reader.result);
+      if(!s || typeof s !== 'object' || (!('done' in s) && !('zhk' in s))) throw new Error('bad format');
+      for(const k of Object.keys(DEFAULTS)) if(!(k in s)) s[k] = clone(DEFAULTS[k]);
+      state = s; save(); render();
+      alert('Данные загружены ✓');
+    }catch(err){
+      alert('Не удалось прочитать файл — похоже, это не файл данных трекера.');
+    }
+  };
+  reader.readAsText(f);
+  e.target.value = '';
+});
+
+render();
+</script>
+</body>
+</html>
