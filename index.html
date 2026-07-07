@@ -155,6 +155,22 @@
   .money-total-row{display:flex;justify-content:space-between;align-items:center;padding:18px 0 6px;font-size:17px}
   .money-total-row .sum{font-size:24px;font-weight:800;color:var(--accent)}
 
+  /* Контент по ЖК */
+  .folder{border:1.5px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}
+  .folder.dragging{border-color:var(--accent);background:#FBF1E7}
+  .folder-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .folder-head .name-input{flex:1;min-width:120px}
+  .folder-head .btn-add{padding:7px 14px;font-size:14px}
+  .file-count{color:var(--muted);font-size:13px;white-space:nowrap}
+  .file-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .file-row:last-child{border-bottom:none}
+  .thumb{width:44px;height:44px;object-fit:cover;border-radius:10px;flex-shrink:0;background:var(--field)}
+  .file-icon{width:44px;height:44px;border-radius:10px;background:var(--field);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+  .file-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);text-decoration:none;font-weight:600}
+  .file-name:hover{color:var(--accent)}
+  .file-size{color:var(--muted);font-size:13px;white-space:nowrap}
+  .empty-folder{color:var(--muted);font-size:14px;padding:14px 0 4px;text-align:center}
+
   .footer-actions{margin-top:4px}
 
   @media (max-width:760px){
@@ -181,10 +197,13 @@
   <div class="tabs">
     <button class="tab" data-act="tab" data-tab="overview">📊 Общая картина</button>
     <button class="tab" data-act="tab" data-tab="days">📅 По дням</button>
+    <button class="tab" data-act="tab" data-tab="library">📁 Контент по ЖК</button>
   </div>
 
   <section id="view-overview"></section>
   <section id="view-days"></section>
+  <section id="view-library"></section>
+  <input type="file" id="lib-file-input" multiple hidden>
 </div>
 
 <script>
@@ -383,6 +402,11 @@ const DEFAULTS = {
   ],
   done:{},
   money:Array.from({length:5},()=>({date:'',source:'',what:'',amount:0})),
+  library:[{id:'sec-lublino', name:'Люблинский парк (ПИК)', folders:[
+    {id:'fld-renders', name:'Рендеры'},
+    {id:'fld-specs', name:'Спецификации и сметы'},
+    {id:'fld-reels', name:'Reels / контент'},
+  ]}],
 };
 
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
@@ -398,6 +422,81 @@ function load(){
   }catch(e){ return clone(DEFAULTS); }
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+/* ---------- Файлы (IndexedDB — вмещает сотни МБ, в отличие от localStorage) ---------- */
+let db = null;
+let filesCache = [];
+const urlCache = new Map();
+function uid(){ return (crypto.randomUUID ? crypto.randomUUID() : 'id-'+Date.now()+'-'+Math.random().toString(36).slice(2)); }
+function idb(){
+  return new Promise((res,rej)=>{
+    if(db) return res(db);
+    const r = indexedDB.open('launch-tracker-files', 1);
+    r.onupgradeneeded = ()=>{ r.result.createObjectStore('files', {keyPath:'id'}); };
+    r.onsuccess = ()=>{ db = r.result; res(db); };
+    r.onerror = ()=>rej(r.error);
+  });
+}
+async function idbPut(rec){
+  const d = await idb();
+  return new Promise((res,rej)=>{
+    const tx = d.transaction('files','readwrite');
+    tx.objectStore('files').put(rec);
+    tx.oncomplete = res; tx.onerror = ()=>rej(tx.error);
+  });
+}
+async function idbDel(id){
+  const d = await idb();
+  return new Promise((res,rej)=>{
+    const tx = d.transaction('files','readwrite');
+    tx.objectStore('files').delete(id);
+    tx.oncomplete = res; tx.onerror = ()=>rej(tx.error);
+  });
+}
+async function idbAll(){
+  const d = await idb();
+  return new Promise((res,rej)=>{
+    const rq = d.transaction('files').objectStore('files').getAll();
+    rq.onsuccess = ()=>res(rq.result || []); rq.onerror = ()=>rej(rq.error);
+  });
+}
+function fileURL(rec){
+  if(!urlCache.has(rec.id)) urlCache.set(rec.id, URL.createObjectURL(rec.blob));
+  return urlCache.get(rec.id);
+}
+function fmtSize(b){
+  if(b < 1024) return b + ' Б';
+  if(b < 1048576) return Math.round(b/1024) + ' КБ';
+  return (b/1048576).toFixed(1) + ' МБ';
+}
+function fileEmoji(rec){
+  const t = rec.type || '';
+  if(t.startsWith('video/')) return '🎬';
+  if(t.startsWith('audio/')) return '🎵';
+  if(t.includes('pdf')) return '📕';
+  if(t.includes('zip') || t.includes('archive')) return '🗜';
+  return '📄';
+}
+async function addFiles(folderId, fileList){
+  for(const f of fileList){
+    const rec = {id:uid(), folder:folderId, name:f.name, type:f.type, size:f.size, blob:f, ts:Date.now()};
+    try{
+      await idbPut(rec);
+      filesCache.push(rec);
+    }catch(err){
+      alert('Не удалось сохранить файл «' + f.name + '» — возможно, в браузере не хватает места.');
+    }
+  }
+  renderLibrary();
+}
+async function removeFiles(ids){
+  for(const id of ids){
+    try{ await idbDel(id); }catch(e){}
+    const u = urlCache.get(id);
+    if(u){ URL.revokeObjectURL(u); urlCache.delete(id); }
+  }
+  filesCache = filesCache.filter(f=>!ids.includes(f.id));
+}
 
 /* ---------- Подсчёты ---------- */
 function fmtRub(n){ return n.toLocaleString('ru-RU') + ' ₽'; }
@@ -582,13 +681,62 @@ function renderDays(){
   document.getElementById('view-days').innerHTML = h;
 }
 
+/* ---------- Рендер: Контент по ЖК ---------- */
+function renderLibrary(){
+  let h = `<div class="rule" style="margin-bottom:22px">📌 <b>Как это работает:</b> файлы сохраняются в браузере этого устройства — на сайт они не выгружаются и другим людям не видны. На другом устройстве папки будут те же, но файлы нужно загрузить заново.</div>`;
+  h += `<div class="card">
+    <div class="card-head"><h2>📁 Контент по ЖК</h2><button class="btn-add" data-act="add-lib-sec">+ ЖК</button></div>
+    <div class="hint">Сгенерированный контент по каждому ЖК — рендеры, спецификации, ролики. Перетаскивай файлы в папку или жми «+ файлы». Картинки показываются с превью, клик по названию открывает файл.</div>`;
+  state.library.forEach((sec,si)=>{
+    const secCount = filesCache.filter(f=>sec.folders.some(fd=>fd.id===f.folder)).length;
+    h += `<div class="zhk">
+      <div class="zhk-head">
+        <input class="name-input" data-act="lib-sec-name" data-i="${si}" value="${esc(sec.name)}">
+        <span class="file-count">файлов: ${secCount}</span>
+        <button class="btn-del" data-act="del-lib-sec" data-i="${si}" title="Удалить раздел">✕</button>
+      </div>`;
+    sec.folders.forEach((fd,fi)=>{
+      const files = filesCache.filter(x=>x.folder===fd.id);
+      h += `<div class="folder" data-drop="${fd.id}">
+        <div class="folder-head">📂
+          <input class="name-input" data-act="lib-folder-name" data-i="${si}" data-f="${fi}" value="${esc(fd.name)}">
+          <span class="file-count">${files.length}</span>
+          <button class="btn-add" data-act="lib-upload" data-folder="${fd.id}">+ файлы</button>
+          <button class="btn-del" data-act="del-lib-folder" data-i="${si}" data-f="${fi}" title="Удалить папку">✕</button>
+        </div>`;
+      if(files.length){
+        files.forEach(rec=>{
+          const isImg = (rec.type||'').startsWith('image/');
+          h += `<div class="file-row">
+            ${isImg ? `<img class="thumb" src="${fileURL(rec)}" alt="">` : `<div class="file-icon">${fileEmoji(rec)}</div>`}
+            <a class="file-name" href="${fileURL(rec)}" target="_blank" rel="noopener">${esc(rec.name)}</a>
+            <span class="file-size">${fmtSize(rec.size)}</span>
+            <button class="btn-del" data-act="lib-dl" data-id="${rec.id}" title="Скачать">⬇</button>
+            <button class="btn-del" data-act="lib-del-file" data-id="${rec.id}" title="Удалить">✕</button>
+          </div>`;
+        });
+      } else {
+        h += `<div class="empty-folder">Перетащи файлы сюда или нажми «+ файлы»</div>`;
+      }
+      h += `</div>`;
+    });
+    h += `<button class="btn-add" data-act="add-lib-folder" data-i="${si}" style="margin-top:14px">+ папка</button>
+    </div>`;
+  });
+  h += `</div>
+  <div class="footer-actions"><button class="btn-reset" data-act="reset-library">Сбросить «Контент по ЖК»</button></div>`;
+  document.getElementById('view-library').innerHTML = h;
+}
+
 /* ---------- Общий рендер и лёгкое обновление счётчиков ---------- */
 function render(){
   renderOverview();
   renderDays();
+  renderLibrary();
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===state.tab));
-  document.getElementById('view-overview').style.display = state.tab==='overview'?'':'none';
-  document.getElementById('view-days').style.display = state.tab==='days'?'':'none';
+  ['overview','days','library'].forEach(t=>{
+    document.getElementById('view-'+t).style.display = state.tab===t?'':'none';
+  });
 }
 
 function updateSummaries(){
@@ -649,6 +797,59 @@ document.addEventListener('click', e=>{
         save(); render();
       }
       break;
+    case 'add-lib-sec':
+      state.library.push({id:uid(), name:'Новый ЖК', folders:[
+        {id:uid(), name:'Рендеры'},
+        {id:uid(), name:'Спецификации и сметы'},
+        {id:uid(), name:'Reels / контент'},
+      ]});
+      save(); render(); break;
+    case 'del-lib-sec': {
+      const si = +el.dataset.i;
+      const sec = state.library[si];
+      const ids = filesCache.filter(f=>sec.folders.some(fd=>fd.id===f.folder)).map(f=>f.id);
+      if(confirm(`Удалить раздел «${sec.name}»${ids.length ? ' и его файлы ('+ids.length+' шт.)' : ''}?`)){
+        removeFiles(ids).then(()=>{ state.library.splice(si,1); save(); render(); });
+      }
+      break;
+    }
+    case 'add-lib-folder':
+      state.library[+el.dataset.i].folders.push({id:uid(), name:'Новая папка'});
+      save(); render(); break;
+    case 'del-lib-folder': {
+      const si = +el.dataset.i, fi = +el.dataset.f;
+      const fd = state.library[si].folders[fi];
+      const ids = filesCache.filter(x=>x.folder===fd.id).map(x=>x.id);
+      if(!ids.length || confirm(`Удалить папку «${fd.name}» и её файлы (${ids.length} шт.)?`)){
+        removeFiles(ids).then(()=>{ state.library[si].folders.splice(fi,1); save(); render(); });
+      }
+      break;
+    }
+    case 'lib-upload': {
+      const inp = document.getElementById('lib-file-input');
+      inp.dataset.folder = el.dataset.folder;
+      inp.click();
+      break;
+    }
+    case 'lib-dl': {
+      const rec = filesCache.find(f=>f.id===el.dataset.id);
+      if(rec){
+        const a = document.createElement('a');
+        a.href = fileURL(rec); a.download = rec.name; a.click();
+      }
+      break;
+    }
+    case 'lib-del-file':
+      removeFiles([el.dataset.id]).then(()=>renderLibrary());
+      break;
+    case 'reset-library':
+      if(confirm('Сбросить вкладку «Контент по ЖК»? Все загруженные файлы будут удалены из браузера, папки вернутся к начальным.')){
+        removeFiles(filesCache.map(f=>f.id)).then(()=>{
+          state.library = clone(DEFAULTS.library);
+          save(); render();
+        });
+      }
+      break;
   }
 });
 
@@ -682,6 +883,8 @@ document.addEventListener('input', e=>{
     case 'svc-num': state.services[+el.dataset.i][el.dataset.f] = num(el.value); break;
     case 'content-num': state.content[+el.dataset.i].count = num(el.value); break;
     case 'ch-name': state.channels[+el.dataset.i].name = el.value; break;
+    case 'lib-sec-name': state.library[+el.dataset.i].name = el.value; break;
+    case 'lib-folder-name': state.library[+el.dataset.i].folders[+el.dataset.f].name = el.value; break;
     case 'money': {
       const r = state.money[+el.dataset.i];
       if(el.dataset.f === 'amount') r.amount = num(el.value); else r[el.dataset.f] = el.value;
@@ -690,6 +893,29 @@ document.addEventListener('input', e=>{
     default: return;
   }
   save(); updateSummaries();
+});
+
+document.getElementById('lib-file-input').addEventListener('change', e=>{
+  const folderId = e.target.dataset.folder;
+  if(folderId && e.target.files.length) addFiles(folderId, Array.from(e.target.files));
+  e.target.value = '';
+});
+
+document.addEventListener('dragover', e=>{
+  const z = e.target.closest('[data-drop]');
+  if(z){ e.preventDefault(); z.classList.add('dragging'); }
+});
+document.addEventListener('dragleave', e=>{
+  const z = e.target.closest('[data-drop]');
+  if(z) z.classList.remove('dragging');
+});
+document.addEventListener('drop', e=>{
+  const z = e.target.closest('[data-drop]');
+  if(z){
+    e.preventDefault();
+    z.classList.remove('dragging');
+    if(e.dataTransfer.files.length) addFiles(z.dataset.drop, Array.from(e.dataTransfer.files));
+  }
 });
 
 document.getElementById('import-file').addEventListener('change', e=>{
@@ -712,6 +938,7 @@ document.getElementById('import-file').addEventListener('change', e=>{
 });
 
 render();
+idbAll().then(list=>{ filesCache = list; renderLibrary(); }).catch(()=>{});
 </script>
 </body>
 </html>
